@@ -25,8 +25,8 @@ android {
         applicationId = "com.rusty.flick"
         minSdk = 30 // Wear OS 3+
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 4
+        versionName = "1.3"
 
         buildConfigField("String", "SERVER_LAN", prop("server.lan"))
         buildConfigField("String", "SERVER_FUNNEL", prop("server.funnel"))
