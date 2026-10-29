@@ -63,16 +63,20 @@ def save(presets: list):
 def flick_stats() -> dict:
     """Victim count + notes from the flicked page. Opened read-only: guestbook-api owns this file."""
     if not GUESTBOOK_DB.exists():
-        return {"victims": 0, "notes": []}
+        return {"victims": 0, "notes": [], "met": []}
     conn = sqlite3.connect(f"file:{GUESTBOOK_DB}?mode=ro", uri=True, timeout=3)
     try:
         has = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if "flick_notes" not in has:
-            return {"victims": 0, "notes": []}
+            return {"victims": 0, "notes": [], "met": []}
         row = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'flicks'").fetchone()
         notes = [{"n": n, "message": m, "at": at} for n, m, at in
                  conn.execute("SELECT n, message, created_at FROM flick_notes ORDER BY id DESC LIMIT 200")]
-        return {"victims": row[0] if row else 0, "notes": notes}
+        met = []
+        if "flick_met" in has:
+            met = [{"name": n, "where": w, "contact": c, "at": at} for n, w, c, at in
+                   conn.execute("SELECT name, where_met, contact, created_at FROM flick_met ORDER BY id DESC LIMIT 500")]
+        return {"victims": row[0] if row else 0, "notes": notes, "met": met}
     finally:
         conn.close()
 

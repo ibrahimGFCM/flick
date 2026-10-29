@@ -74,6 +74,8 @@
       <button class="primary">Add</button>
     </form>
     <div class="list" id="list"></div>
+    <h2 class="notes-h">People you met <span id="metcount"></span></h2>
+    <div class="list" id="met"><div class="empty">Loading…</div></div>
     <h2 class="notes-h">Notes from people you flicked <span id="victims"></span></h2>
     <div class="list" id="notes"><div class="empty">Loading…</div></div>
     <p class="hint">Tip: links open on the phone you tap (YouTube links open the YouTube app). “Contact” presets make Android phones offer to save your details (iPhones ignore them). “Text” presets show up as a note instead. The first 7 presets show on the watch tile.</p>
@@ -140,6 +142,17 @@ async function loadNotes() {
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
     $("victims").textContent = j.victims ? `· ${j.victims} flicked so far` : "";
+    const metBox = $("met");
+    metBox.replaceChildren();
+    $("metcount").textContent = j.met && j.met.length ? `· ${j.met.length}` : "";
+    if (!j.met || !j.met.length) metBox.append(el("div", { className: "empty", textContent: "Nobody yet. Flick someone the “who are you” page." }));
+    else j.met.forEach((m) => {
+      const when = new Date(m.at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+      metBox.append(el("div", { className: "note" }, [
+        el("div", { className: "meta", textContent: (m.where ? m.where + " · " : "") + when }),
+        el("div", { className: "text", textContent: m.name + (m.contact ? "  —  " + m.contact : "") }),
+      ]));
+    });
     box.replaceChildren();
     if (!j.notes.length) { box.append(el("div", { className: "empty", textContent: "No notes yet." })); return; }
     j.notes.forEach((n) => {
@@ -149,7 +162,10 @@ async function loadNotes() {
         el("div", { className: "text", textContent: n.message }),
       ]));
     });
-  } catch (e) { box.replaceChildren(el("div", { className: "empty", textContent: "Couldn't load notes: " + e.message })); }
+  } catch (e) {
+    box.replaceChildren(el("div", { className: "empty", textContent: "Couldn't load notes: " + e.message }));
+    $("met").replaceChildren(el("div", { className: "empty", textContent: "Couldn't load: " + e.message }));
+  }
 }
 
 $("keygo").onclick = () => {
