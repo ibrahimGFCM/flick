@@ -23,7 +23,7 @@ import kotlinx.coroutines.guava.future
 /**
  * Swipe-over tile: one round button per preset (emoji) plus an off button. Tapping arms that
  * preset without opening the app; beaming works in the background, so that's all it takes.
- * Up to 7 presets fit on one screen; with more, it pages 6 at a time with ‹ › buttons.
+ * Room for 7 presets: the first 7 in the editor's order.
  */
 class PresetTileService : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -33,12 +33,6 @@ class PresetTileService : TileService() {
             val ctx = this@PresetTileService
             Store.load(ctx)
             val clicked = requestParams.currentState.lastClickableId
-            val prefs = getSharedPreferences("flick", Context.MODE_PRIVATE)
-            var page = prefs.getInt("tilePage", 0)
-            if (clicked == "prev" || clicked == "next") {
-                page += if (clicked == "next") 1 else -1
-                prefs.edit().putInt("tilePage", page).apply()
-            }
             if (clicked.startsWith("p:") || clicked == "off") {
                 Store.select(ctx, clicked.removePrefix("p:").takeIf { clicked != "off" } ?: "")
                 getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
@@ -46,28 +40,18 @@ class PresetTileService : TileService() {
             val state = Store.state.value
             TileBuilders.Tile.Builder()
                 .setResourcesVersion("1")
-                .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout(ctx, state, page)))
+                .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout(ctx, state)))
                 .build()
         }
 
     override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
         scope.future { ResourceBuilders.Resources.Builder().setVersion("1").build() }
 
-    private fun layout(ctx: Context, state: State, requestedPage: Int): LayoutElementBuilders.LayoutElement {
+    private fun layout(ctx: Context, state: State): LayoutElementBuilders.LayoutElement {
         val active = state.active
-        fun presetButton(p: Preset) = button("p:${p.id}", p.icon, if (p.id == state.activeId) ACCENT else IDLE, 20f)
-        val off = button("off", "off", if (active == null) OFF_ON else IDLE, 12f)
-
-        // Up to 7 fit with the off button (3 + 3 + 2). More than that: 6 per page, then ‹ off ›.
-        val buttons = if (state.presets.size <= MAX) {
-            state.presets.map(::presetButton) + off
-        } else {
-            val pages = (state.presets.size + PER_PAGE - 1) / PER_PAGE
-            val page = Math.floorMod(requestedPage, pages)
-            state.presets.drop(page * PER_PAGE).take(PER_PAGE).map(::presetButton) +
-                List(PER_PAGE - state.presets.drop(page * PER_PAGE).take(PER_PAGE).size) { blank() } +
-                listOf(button("prev", "‹", IDLE, 20f), off, button("next", "›", IDLE, 20f))
-        }
+        val buttons = state.presets.take(MAX).map { p ->
+            button("p:${p.id}", p.icon, if (p.id == state.activeId) ACCENT else IDLE, 20f)
+        } + button("off", "off", if (active == null) OFF_ON else IDLE, 12f)
 
         val col = LayoutElementBuilders.Column.Builder()
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
@@ -85,9 +69,6 @@ class PresetTileService : TileService() {
         }
         return col.build()
     }
-
-    /** Keeps the grid's shape on a short last page. */
-    private fun blank() = LayoutElementBuilders.Spacer.Builder().setWidth(dp(BTN)).setHeight(dp(BTN)).build()
 
     /** "⚡ Name" (or "Not beaming"); tapping it opens the app. */
     private fun header(ctx: Context, active: Preset?): LayoutElementBuilders.LayoutElement =
@@ -142,7 +123,6 @@ class PresetTileService : TileService() {
 
     companion object {
         private const val MAX = 7
-        private const val PER_PAGE = 6
         private const val BTN = 46f
         private const val ACCENT = 0xFF9C7BFF.toInt()
         private const val IDLE = 0xFF2E2B3A.toInt()
