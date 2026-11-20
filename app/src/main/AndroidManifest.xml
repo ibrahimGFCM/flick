@@ -10,6 +10,11 @@
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Lets your other apps (same signing key only) read presets and pick the active one. -->
+    <permission
+        android:name="com.rusty.flick.permission.PRESETS"
+        android:protectionLevel="signature" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -52,5 +57,21 @@
             </intent-filter>
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@mipmap/ic_launcher" />
         </service>
+
+        <provider
+            android:name=".PresetsProvider"
+            android:authorities="com.rusty.flick.presets"
+            android:exported="true"
+            android:readPermission="com.rusty.flick.permission.PRESETS"
+            android:writePermission="com.rusty.flick.permission.PRESETS" />
+
+        <receiver
+            android:name=".SelectPresetReceiver"
+            android:exported="true"
+            android:permission="com.rusty.flick.permission.PRESETS">
+            <intent-filter>
+                <action android:name="com.rusty.flick.SELECT_PRESET" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
