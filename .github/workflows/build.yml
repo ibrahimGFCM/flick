@@ -18,9 +18,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
       - name: Install Android SDK
-        run: |
-          sdkmanager "platforms;android-36.1"
+        run: sdkmanager "platforms;android-36.1"
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -33,3 +37,4 @@ jobs:
         with:
           name: Flick-APK
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
